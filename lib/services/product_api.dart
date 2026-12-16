@@ -14,15 +14,25 @@ class ProductApi {
       Uri.parse('https://fakestoreapi.com/products');
   static const _delai = Duration(seconds: 10);
 
-  /// Récupère tous les produits depuis FakeStoreAPI.
-  Future<List<Product>> fetchAll() async {
-    final rep = await _client.get(_base).timeout(_delai);
+  Future<dynamic> _getJson(Uri uri) async {
+    final rep = await _client.get(uri).timeout(_delai);
     if (rep.statusCode != 200) {
       throw HttpException('Erreur ${rep.statusCode}');
     }
-    final List<dynamic> data = jsonDecode(rep.body);
+    return jsonDecode(rep.body);
+  }
+
+  /// Récupère tous les produits depuis FakeStoreAPI.
+  Future<List<Product>> fetchAll() async {
+    final List<dynamic> data = await _getJson(_base) as List<dynamic>;
     return data
         .map((j) => Product.fromJson(j as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Récupère un produit par son identifiant [id] depuis FakeStoreAPI.
+  Future<Product> fetchOne(int id) async {
+    final data = await _getJson(Uri.parse('$_base/$id'));
+    return Product.fromJson(data as Map<String, dynamic>);
   }
 }

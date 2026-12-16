@@ -1,46 +1,69 @@
 import 'package:flutter/material.dart';
-import '../models/product.dart';
-import '../services/product_api.dart';
+import 'package:get/get.dart';
 
-class ProductListScreen extends StatefulWidget {
+import '../controllers/favoris_controller.dart';
+import '../controllers/panier_controller.dart';
+import '../controllers/product_controller.dart';
+import '../widgets/carte_produit.dart';
+import '../widgets/ecran_erreur.dart';
+import 'panier_screen.dart';
+
+/// Écran principal listant les produits avec état réactif Obx, favoris et panier.
+class ProductListScreen extends StatelessWidget {
   const ProductListScreen({super.key});
 
   @override
-  State<ProductListScreen> createState() => _ListeState();
-}
-
-class _ListeState extends State<ProductListScreen> {
-  late Future<List<Product>> _futur;
-
-  @override
-  void initState() {
-    super.initState();
-    _futur = ProductApi().fetchAll(); // une seule fois
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final c = Get.find<ProductController>();
+    final f = Get.find<FavorisController>();
+    final panier = Get.find<PanierController>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Boutique')),
-      body: FutureBuilder<List<Product>>(
-        future: _futur,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snap.hasError) {
-            return Center(child: Text('Erreur : ${snap.error}'));
-          }
-          final liste = snap.data!;
-          return ListView.builder(
-            itemCount: liste.length,
-            itemBuilder: (context, i) => ListTile(
-              title: Text(liste[i].title),
-              subtitle: Text('${liste[i].price} \$'),
+      appBar: AppBar(
+        title: const Text('Boutique'),
+        actions: [
+          Obx(
+            () => Badge(
+              label: Text('${f.nombre}'),
+              isLabelVisible: f.nombre > 0,
+              child: const Icon(Icons.favorite),
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 12),
+          Obx(
+            () => IconButton(
+              onPressed: () => Get.to(() => const PanierScreen()),
+              icon: Badge(
+                label: Text('${panier.nombre}'),
+                isLabelVisible: panier.nombre > 0,
+                child: const Icon(Icons.shopping_cart),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
+      body: Obx(() {
+        if (c.chargement.value && c.produits.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final erreur = c.erreur.value;
+        if (erreur != null && c.produits.isEmpty) {
+          return EcranErreur(
+            message: erreur,
+            onRetry: c.rafraichir,
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: c.rafraichir,
+          child: ListView.builder(
+            itemCount: c.produits.length,
+            itemBuilder: (context, i) => CarteProduit(
+              key: ValueKey(c.produits[i].id),
+              produit: c.produits[i],
+            ),
+          ),
+        );
+      }),
     );
   }
 }
