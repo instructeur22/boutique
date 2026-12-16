@@ -17,4 +17,30 @@ class _ListeState extends State<ProductListScreen> {
     super.initState();
     _futur = ProductApi().fetchAll(); // une seule fois
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Boutique')),
+      body: FutureBuilder<List<Product>>(
+        future: _futur,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return Center(child: Text('Erreur : ${snap.error}'));
+          }
+          final liste = snap.data!;
+          return ListView.builder(
+            itemCount: liste.length,
+            itemBuilder: (context, i) => ListTile(
+              title: Text(liste[i].title),
+              subtitle: Text('${liste[i].price} \$'),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
